@@ -34,7 +34,7 @@ import numpy as np
 import pysam
 
 _SKIP = 0x4 | 0x100 | 0x200 | 0x400 | 0x800
-_WINDOWS = 80
+_WINDOWS = 800
 _WINDOW = 2000
 _BASE_CODE = np.full(256, 4, dtype=np.uint8)
 for _i, _b in enumerate(b"ACGT"):
@@ -168,13 +168,13 @@ class PerRegionAssemblyChoice:
 # mean_mapq itself is low (see _score_early_recipe / post-clamp).
 EARLY_RECIPES: Tuple[EarlyRecipe, ...] = (
     EarlyRecipe("full_default", 60, 3, True, 30),
-    EarlyRecipe("deep_sensitive", 60, 2, True, 30),
-    EarlyRecipe("full_crowded", 60, 3, True, 30),
-    EarlyRecipe("full_indel", 60, 3, True, 30),
+    EarlyRecipe("deep_sensitive", 60, 5, True, 30),
+    EarlyRecipe("full_crowded", 40, 3, True, 30),
+    EarlyRecipe("full_indel", 40, 5, True, 30),
     # Binned + keep soft clips when soft-clip mass is real.
     EarlyRecipe("binned_soft", 60, 3, False, 10),
     # Binned + drop soft clips when soft-clip mass is thin.
-    EarlyRecipe("binned_drop", 60, 3, True, 10),
+    EarlyRecipe("binned_drop", 40, 3, True, 10),
 )
 
 # Legacy menu kept for score diagnostics / choose_joint_stack compatibility.

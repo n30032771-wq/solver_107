@@ -17,10 +17,16 @@ from pathlib import Path
 
 VENDOR = Path(__file__).resolve().parent
 OVERLAY = VENDOR / "gatk-dump-overlay.jar"
+# Prefer an explicit env, then vendor/gatk-lib (official local jar), then
+# a developer installDist tree if present.
+_DEFAULT_LIBS = (
+    VENDOR / "gatk-lib",
+    Path("/home/trong/PC/gatk/build/install/gatk/lib"),
+)
 GATK_INSTALL_LIB = Path(
     os.environ.get(
         "GATK_INSTALL_LIB",
-        "/home/trong/PC/gatk/build/install/gatk/lib",
+        next((str(p) for p in _DEFAULT_LIBS if p.is_dir()), str(_DEFAULT_LIBS[0])),
     )
 )
 MAIN = "org.broadinstitute.hellbender.Main"

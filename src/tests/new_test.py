@@ -30,6 +30,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+import ctypes
+import gc
 import json
 import multiprocessing
 import os
@@ -162,6 +164,68 @@ def remove_no_needed_temp_files() -> int:
     return cleanup_by_prefixes(_LOOP_TEMP_PREFIXES)
 
 
+def real_adv2_scoring_machine(
+    round_input_data_path: dict,
+    truth_vcf,
+    truth_vcf_index,
+    params_dict: dict,
+) -> float:
+    """
+    Run official GATK HaplotypeCaller 4.5.0.0 with ``params_dict``, then ADV2-score.
+
+    Same Docker path validators use (``broadinstitute/gatk:4.5.0.0``) + the same
+    ``adv2_scoring_machine`` metric as the local pipeline emit.
+    """
+    import sys
+
+    sn107 = Path(os.environ.get("SN107_ROOT", "/home/test_107"))
+    if str(sn107) not in sys.path:
+        sys.path.insert(0, str(sn107))
+    from templates import load_template
+
+    region = round_input_data_path["region"]
+    region_str = f"{region['chr']}:{region['start']}-{region['end']}"
+    bam = Path(round_input_data_path["bam_path"])
+    ref = Path(round_input_data_path["reference_path"])
+    work = mkdtemp(prefix="gatk_hc_real_")
+    out_vcf = work / "output.vcf.gz"
+
+    print(
+        f"real GATK HC 4.5.0.0: region={region_str} params={len(params_dict)}",
+        flush=True,
+    )
+    template = load_template("gatk")
+    result = template.variant_call(
+        bam_path=bam,
+        reference_path=ref,
+        output_vcf_path=out_vcf,
+        region=region_str,
+        config={
+            "gatk_options": dict(params_dict),
+            "timeout": int(os.environ.get("GATK_HC_TIMEOUT", "1800")),
+            "threads": min(4, os.cpu_count() or 2),
+        },
+    )
+    if not result.get("success"):
+        raise RuntimeError(f"Real GATK HC failed: {result.get('error', 'unknown')}")
+    if not out_vcf.is_file():
+        raise RuntimeError(f"Real GATK HC produced no VCF at {out_vcf}")
+    print(
+        f"real GATK variants={result.get('variant_count', '?')} → ADV2 scoring",
+        flush=True,
+    )
+
+    evidence = adv2_scoring_machine(
+        str(out_vcf),
+        truth_vcf,
+        truth_vcf_index,
+        work_dir=work / "adv2",
+    )
+    real_score = float(evidence["ADV"]["advanced_score"])
+    print(f"real_score: {real_score}", flush=True)
+    return real_score
+
+
 def save_log(
     *,
     gcp: float,
@@ -208,6 +272,26 @@ def _stop_background_jobs() -> None:
             print(f"background cleanup failed: {exc}", flush=True)
 
 
+def _cleanup_ram() -> None:
+    """
+    Reclaim heap left by a finished round (reads, PairHMM matrices, etc.).
+
+    ``gc.collect`` frees unreachable Python objects; ``malloc_trim`` asks glibc
+    to return freed arena pages to the OS so RSS drops between rounds.
+    """
+    try:
+        gc.collect()
+        gc.collect()
+        if hasattr(ctypes, "CDLL"):
+            try:
+                libc = ctypes.CDLL("libc.so.6")
+                libc.malloc_trim(0)
+            except (OSError, AttributeError):
+                pass
+    except Exception as exc:  # noqa: BLE001 - cleanup must not mask the real error
+        print(f"RAM cleanup failed: {exc}", flush=True)
+
+
 def main(round_input_data_path: dict):
     try:
         return _run_pipeline(round_input_data_path)
@@ -217,6 +301,7 @@ def main(round_input_data_path: dict):
         # including PairHMM / haplotype / emit / ADV2 scoring temps.
         removed = cleanup_registered()
         print(f"cleaned {removed} temporary path(s)", flush=True)
+        _cleanup_ram()
 
 def _run_pipeline(round_input_data_path: dict):
 
@@ -385,7 +470,7 @@ def _run_pipeline(round_input_data_path: dict):
             except Exception:
                 pass
             clip_job = None
-        print(asm_rev.note)
+        # print(asm_rev.note)
 
     # =========== search candidated positions for assembly regions===========
     candidated_positions = get_candidated_positions(
@@ -405,7 +490,7 @@ def _run_pipeline(round_input_data_path: dict):
         provisional=float(heterozygosity),
     )
     heterozygosity = float(het_choice.heterozygosity)
-    print(het_choice.note)
+    # print(het_choice.note)
 
     # ── Stage 3 prep: revise activity knobs from candidate density ──
     activity_rev = adaptive_stages.revise_activity_from_candidates(
@@ -418,7 +503,7 @@ def _run_pipeline(round_input_data_path: dict):
     )
     activity_quality_target = activity_rev.activity_quality_target
     activity_min_regions = activity_rev.activity_min_regions
-    print(activity_rev.note)
+    # print(activity_rev.note)
 
     # Optional BAM/reference padding prior (run beside activity JVMs). Geometry
     # Stage 4 still owns max/min size + padding after the threshold is known;
@@ -520,7 +605,7 @@ def _run_pipeline(round_input_data_path: dict):
     max_assembly_region_size = int(geometry["max_assembly_region_size"])
     min_assembly_region_size = int(geometry["min_assembly_region_size"])
     assembly_region_padding = int(geometry["assembly_region_padding"])
-    print("stage4 geometry: " + "; ".join(geometry["notes"]))
+    # print("stage4 geometry: " + "; ".join(geometry["notes"]))
 
     # ── Stage 4 padding: determine_assembly_region_padding (replaces prior×3) ──
     # Geometry owns max/min region size. Padding is a single round-level value
@@ -541,14 +626,14 @@ def _run_pipeline(round_input_data_path: dict):
             min_assembly_region_size=min_assembly_region_size,
         )
         assembly_region_padding = int(pad_choice.assembly_region_padding)
-        print(
-            f"stage4 padding: dynamic → {assembly_region_padding} "
-            f"(prior={prior_pad}, geometry={int(geometry['assembly_region_padding'])}, "
-            f"scale={pad_choice.scale:.2f}); "
-            + "; ".join(pad_choice.notes)
-            + " | bam: "
-            + "; ".join(assembly_choice.notes)
-        )
+        # print(
+        #     f"stage4 padding: dynamic → {assembly_region_padding} "
+        #     f"(prior={prior_pad}, geometry={int(geometry['assembly_region_padding'])}, "
+        #     f"scale={pad_choice.scale:.2f}); "
+        #     + "; ".join(pad_choice.notes)
+        #     + " | bam: "
+        #     + "; ".join(assembly_choice.notes)
+        # )
 
     # ── Downstream + PCR parameters of this round (provisional for stages 6–7) ──
     if downstream_job is not None:
@@ -603,7 +688,7 @@ def _run_pipeline(round_input_data_path: dict):
             round_maxhap_floor=maxhap_floor,
             round_maxhap_ceil=maxhap_ceil,
         )
-        print(per_region.note)
+        # print(per_region.note)
 
         # Dominant stack becomes the reported round-level assembly knobs.
         dom = per_region.dominant
@@ -636,10 +721,10 @@ def _run_pipeline(round_input_data_path: dict):
                     continue
                 if len(groups[key]) < max(20, int(0.02 * n_reg)):
                     groups[dom_key].extend(groups.pop(key))
-            print(
-                f"stage5 coalesce → "
-                + ", ".join(f"{k}:{len(v)}" for k, v in groups.items())
-            )
+            # print(
+            #     f"stage5 coalesce → "
+            #     + ", ".join(f"{k}:{len(v)}" for k, v in groups.items())
+            # )
 
         parts = []
         for key, idxs in groups.items():
@@ -691,7 +776,7 @@ def _run_pipeline(round_input_data_path: dict):
     min_dangling_branch_length = int(asm_update["min_dangling_branch_length"])
     recover_all_dangling_branches = bool(asm_update["recover_all_dangling_branches"])
     max_num_haplotypes_in_population = int(asm_update["max_num_haplotypes_in_population"])
-    print(f"stage5 assembly wall: {time.time() - stage5_t0:.2f}s")
+    # print(f"stage5 assembly wall: {time.time() - stage5_t0:.2f}s")
 
     # Stage 5b (empty+cand recover reassembly) disabled: spot showed FN↓ but
     # FP↑ enough to widen the ADV2 gap on 10-20 (−1.62→−1.71) and 2146
@@ -704,7 +789,7 @@ def _run_pipeline(round_input_data_path: dict):
         max_targets=0,  # diagnose only — do not select
         time_budget_ok=False,
     )
-    print(empty_diag.note + " [disabled: recover reasm hurt ADV2]")
+    # print(empty_diag.note + " [disabled: recover reasm hurt ADV2]")
 
     # Stage 5→6: revise gcp/gmr/bqs once from assembly emptiness (before PairHMM).
     phmm_rev = adaptive_stages.revise_pairhmm_from_assembly(
@@ -728,9 +813,9 @@ def _run_pipeline(round_input_data_path: dict):
         ).most_common(1)[0][0]
         if abs(int(bqs_hint) - int(base_quality_score_threshold)) <= 4:
             base_quality_score_threshold = int(bqs_hint)
-    print(phmm_rev.note)
+    # print(phmm_rev.note)
 
-    print(f"time: {time.time() - start_time:.2f}s")
+    # print(f"time: {time.time() - start_time:.2f}s")
 
 
     # print("======= haplotype events per region =======")
@@ -794,7 +879,7 @@ def _run_pipeline(round_input_data_path: dict):
         contamination_fraction_to_filter = prior_rev.contamination_fraction_to_filter
         stand_call_conf = prior_rev.stand_call_conf
         provisional_for_late = float(stand_call_conf)
-        print(prior_rev.note)
+        # print(prior_rev.note)
 
         # Re-emit probe with revised priors when they moved, so late filters see
         # the same genotype model as the final VCF.
@@ -831,12 +916,12 @@ def _run_pipeline(round_input_data_path: dict):
         else:
             raw_records = probe_records
         records, n_dropped = adaptive_stages.apply_late_filters(raw_records, late)
-        print(late.note)
-        print(
-            f"stage7 applied: emit_scc={late.emit_stand_call_conf:g} "
-            f"dropped {n_dropped} kept {len(records)} "
-            f"({time.time() - stage7_t0:.2f}s)"
-        )
+        # print(late.note)
+        # print(
+        #     f"stage7 applied: emit_scc={late.emit_stand_call_conf:g} "
+        #     f"dropped {n_dropped} kept {len(records)} "
+        #     f"({time.time() - stage7_t0:.2f}s)"
+        # )
         vcf_path = mkdtemp(prefix="gatk_hc_emit_") / "calls.vcf.gz"
         write_call_records_vcf(records, vcf_path, round_input_data_path["reference_path"])
         return len(records), vcf_path
@@ -890,12 +975,20 @@ def _run_pipeline(round_input_data_path: dict):
         "assembly_region_padding": assembly_region_padding,
     }
 
+    # Official GATK HC 4.5.0.0 + ADV2 with the same tuned params_dict.
+    real_score = real_adv2_scoring_machine(
+        round_input_data_path,
+        round_input_data_path["truth_vcf"],
+        round_input_data_path["truth_vcf_index"],
+        params_dict,
+    )
+
     print(f"params_dict: {params_dict}")
-    return params_dict, score
+    return params_dict, real_score, score
 
 
 def get_round_input_data_path(round_id: str):
-    data_path = Path(f"/home/trong/PC/SN_107_test/round_logs/round_data/{round_id}")
+    data_path = Path(f"/home/test_107/datasets/practice/{round_id}")
     region = data_path / "region.txt"
     with open(region, "r") as f:
         region = f.read().strip()
@@ -908,10 +1001,10 @@ def get_round_input_data_path(round_id: str):
         "start": int(region.split(":")[1].split("-")[0]), 
         "end": int(region.split(":")[1].split("-")[1])
     }
-    reference_path = f"/home/trong/PC/SN_107_test/datasets/reference/{region['chr']}/{region['chr']}.fa"
-    reference_fa_path = f"/home/trong/PC/SN_107_test/datasets/reference/{region['chr']}/{region['chr']}.fa.fai"
-    truth_vcf = f"/home/trong/PC/SN_107_test/round_logs/round_data/{round_id}/truth.vcf.gz"
-    truth_vcf_index = f"/home/trong/PC/SN_107_test/round_logs/round_data/{round_id}/truth.vcf.gz.tbi"
+    reference_path = f"/home/test_107/datasets/reference/{region['chr']}/{region['chr']}.fa"
+    reference_fa_path = f"/home/test_107/datasets/reference/{region['chr']}/{region['chr']}.fa.fai"
+    truth_vcf = f"/home/test_107/datasets/practice/{round_id}/truth.vcf.gz"
+    truth_vcf_index = f"/home/test_107/datasets/practice/{round_id}/truth.vcf.gz.tbi"
 
     round_input_data_path = {
         "bam_path": bam_path,
@@ -925,42 +1018,46 @@ def get_round_input_data_path(round_id: str):
     return round_input_data_path
 
 if __name__ == "__main__":
+    import logging
     import sys
 
-    # Default: full 10-round set. Pass "spot" for the FN/holdout quartet.
-    spot_ids = [
-        "round_180cf0d68bb83a79_86.80",
-        "2026-10-11T044200_0000_87.96",
-        "2026-10-20T130600_0000_89.43",
-        "2026-10-27T214600_0000_87.68",
+    # Hide worker-cap / stage chatter from gatk_hc dump helpers.
+    for _name in ("gatk_hc.activity", "gatk_hc.haplotypes", "gatk_hc.pair_hmm"):
+        logging.getLogger(_name).setLevel(logging.ERROR)
+
+    round_ids = [
+        # "round_180cf0d68bb83a79_86.80",
+        # "2026-12-03T095400_0000_85.98",
+        "2026-12-03T110700_0000_80.86",
+        # "2026-12-03T122000_0000_87.12",
+        # "2026-12-03T133200_0000_87.37",
+        # "2026-12-03T144400_0000_84.65",
+        # "2026-12-03T155600_0000_84.95",
+        # "2026-12-03T170800_0000_85.95",
+        # "2026-12-03T182000_0000_82.11",
+        # "2026-12-03T193200_0000_84.72",
+        # "2026-12-03T204400_0000_83.54",
+        # "2026-12-03T215600_0000_80.86",
+        # "2026-12-03T230800_0000_89.39",
+        # "2026-12-04T002000_0000_83.35",
+        # "2026-12-04T013200_0000_86.29",
+        # "2026-12-04T024400_0000_78.93",
     ]
-    full_ids = [
-        "round_180cf0d68bb83a79_86.80",
-        "2026-10-11T044200_0000_87.96",
-        "2026-10-20T130600_0000_89.43",
-        "2026-10-27T143400_0000_87.61",
-        "2026-10-27T154600_0000_92.32",
-        "2026-10-31T132200_0000_81.09",
-        "2026-10-31T143400_0000_84.89",
-        "2026-10-27T181000_0000_83.81",
-        "2026-10-27T214600_0000_87.68",
-        "2026-10-28T023400_0000_92.48",
-    ]
-    round_ids = spot_ids if "spot" in sys.argv[1:] else full_ids
     margins = []
     for round_id in round_ids:
         print(f"======== Running round {round_id} =========", flush=True)
         round_input_data_path = get_round_input_data_path(round_id)
         try:
-            _, score = main(round_input_data_path)
+            _, real_score, score = main(round_input_data_path)
+            print(f"real_score - score: {real_score - score}")
         except Exception as exc:  # one round's scoring failure must not stop the others
             print(f"Round {round_id} failed: {type(exc).__name__}: {exc}", flush=True)
             continue
         standard = float(round_id.rsplit("_", 1)[1])
-        margin = score - standard
+        margin = real_score - standard
         margins.append(margin)
         print(
-            f"standard: {standard:.2f}  score: {score:.4f}  margin: {margin:+.4f}",
+            f"standard: {standard:.2f}  score: {real_score:.4f}  margin: {margin:+.4f}",
             flush=True,
         )
         print(f"Round {round_id} completed", flush=True)

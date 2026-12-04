@@ -10,6 +10,8 @@ vendor/gatk-4.5.0.0/
 vendor/gatk-4.5.0.0.zip
 src/vendor/gatk-4.5.0.0/
 src/vendor/gatk-4.5.0.0.zip
+src/vendor/gatk-lib/
+*.bak
 
 # Runtime / profile / analysis outputs
 out/
