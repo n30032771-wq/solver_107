@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gatk-hc-python"
+version = "4.5.0.0"
+description = "Exact GATK 4.5.0.0 HaplotypeCaller driver (official Broad engine)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+gatk-hc = "gatk_hc.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["gatk_hc*"]

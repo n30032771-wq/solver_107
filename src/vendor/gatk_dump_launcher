@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""
+GATK dump-tool launcher with workspace class overlay first on the classpath.
+
+Puts vendor/gatk-dump-overlay.jar ahead of the installDist lib jars so patched
+Dump* classes (e.g. DumpPairHMMLikelihoods haplotype inject) win without
+modifying the external GATK install tree.
+"""
+
+from __future__ import annotations
+
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+VENDOR = Path(__file__).resolve().parent
+OVERLAY = VENDOR / "gatk-dump-overlay.jar"
+GATK_INSTALL_LIB = Path(
+    os.environ.get(
+        "GATK_INSTALL_LIB",
+        "/home/trong/PC/gatk/build/install/gatk/lib",
+    )
+)
+MAIN = "org.broadinstitute.hellbender.Main"
+
+
+def _classpath() -> str:
+    jars = []
+    if OVERLAY.is_file():
+        jars.append(str(OVERLAY))
+    if GATK_INSTALL_LIB.is_dir():
+        jars.extend(sorted(str(p) for p in GATK_INSTALL_LIB.glob("*.jar")))
+    if not jars:
+        raise SystemExit(f"No GATK jars found (overlay={OVERLAY}, lib={GATK_INSTALL_LIB})")
+    return os.pathsep.join(jars)
+
+
+def main(argv: list[str]) -> int:
+    args = list(argv)
+    java_opts: list[str] = []
+    if "--java-options" in args:
+        i = args.index("--java-options")
+        if i + 1 >= len(args):
+            raise SystemExit("--java-options requires a value")
+        java_opts = shlex.split(args[i + 1])
+        del args[i : i + 2]
+
+    # Packaged-local defaults used by the official gatk wrapper.
+    jvm = [
+        "-Dsamjdk.use_async_io_read_samtools=false",
+        "-Dsamjdk.use_async_io_write_samtools=true",
+        "-Dsamjdk.use_async_io_write_tribble=false",
+        "-Dsamjdk.compression_level=2",
+        *java_opts,
+    ]
+    cmd = ["java", *jvm, "-cp", _classpath(), MAIN, *args]
+    sys.stderr.write("Using gatk_dump_launcher with overlay " + str(OVERLAY) + "\n")
+    sys.stderr.write("Running:\n    " + " ".join(shlex.quote(c) for c in cmd) + "\n")
+    return subprocess.call(cmd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

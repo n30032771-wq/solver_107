@@ -1,0 +1,9 @@
+2 jobs, 2 parallel x 3 cpus, round 2026-10-27T154600_0000_92.32
+B0                                         0.0000         | core 36.102 germ 28.560 | TP  1584 FN 12108 FP  242 (snp  59 indel 183) | F1 het 0.0351 i1 0.6430 i2-3 0.6716 i4-7 0.6360 i8+ 0.5764 | 0s
+mbq=29                                    91.4411         | core 63.991 germ 27.450 | TP 13252 FN  440 FP  437 (snp 208 indel 229) | F1 het 0.9713 i1 0.9466 i2-3 0.9090 i4-7 0.8858 i8+ 0.7625 | 0s
+
+== sorted ==
+round 2026-10-27T154600_0000_92.32  (2 runs; delta vs B0)
+job                                          ADV2   delta
+mbq=29                                    91.4411 +91.441 | core 63.991 germ 27.450 | TP 13252 FN  440 FP  437 (snp 208 indel 229) | F1 het 0.9713 i1 0.9466 i2-3 0.9090 i4-7 0.8858 i8+ 0.7625 | 0s
+B0                                         0.0000  +0.000 | core 36.102 germ 28.560 | TP  1584 FN 12108 FP  242 (snp  59 indel 183) | F1 het 0.0351 i1 0.6430 i2-3 0.6716 i4-7 0.6360 i8+ 0.5764 | 0s

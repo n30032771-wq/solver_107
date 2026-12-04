@@ -1,0 +1,7 @@
+1 jobs, 1 parallel x 3 cpus, round 2026-10-28T023400_0000_92.48
+mbq=29                                    91.4316         | core 64.433 germ 26.999 | TP 14580 FN  450 FP  484 (snp 247 indel 237) | F1 het 0.9711 i1 0.9430 i2-3 0.9122 i4-7 0.8980 i8+ 0.8056 | 369s
+
+== sorted ==
+round 2026-10-28T023400_0000_92.48  (1 runs; delta vs B0)
+job                                          ADV2   delta
+mbq=29                                    91.4316         | core 64.433 germ 26.999 | TP 14580 FN  450 FP  484 (snp 247 indel 237) | F1 het 0.9711 i1 0.9430 i2-3 0.9122 i4-7 0.8980 i8+ 0.8056 | 369s

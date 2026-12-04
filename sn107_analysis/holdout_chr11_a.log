@@ -1,0 +1,13 @@
+4 jobs, 2 parallel x 3 cpus, round 2026-10-31T143400_0000_84.89
+B0                                        83.5557         | core 59.133 germ 24.423 | TP 18489 FN 1191 FP 1183 (snp 494 indel 689) | F1 het 0.9496 i1 0.8556 i2-3 0.7964 i4-7 0.8673 i8+ 0.6979 | 0s
+pcr=CONSERVATIVE                          83.5945         | core 59.269 germ 24.326 | TP 18515 FN 1165 FP 1206 (snp 496 indel 710) | F1 het 0.9496 i1 0.8559 i2-3 0.8005 i4-7 0.8670 i8+ 0.7066 | 0s
+nosc=F                                    83.3594         | core 59.148 germ 24.212 | TP 18522 FN 1158 FP 1233 (snp 509 indel 724) | F1 het 0.9489 i1 0.8561 i2-3 0.8019 i4-7 0.8733 i8+ 0.6883 | 0s
+contam=0                                  83.5852         | core 59.183 germ 24.402 | TP 18503 FN 1177 FP 1188 (snp 498 indel 690) | F1 het 0.9498 i1 0.8565 i2-3 0.7975 i4-7 0.8673 i8+ 0.6990 | 0s
+
+== sorted ==
+round 2026-10-31T143400_0000_84.89  (4 runs; delta vs B0)
+job                                          ADV2   delta
+pcr=CONSERVATIVE                          83.5945  +0.039 | core 59.269 germ 24.326 | TP 18515 FN 1165 FP 1206 (snp 496 indel 710) | F1 het 0.9496 i1 0.8559 i2-3 0.8005 i4-7 0.8670 i8+ 0.7066 | 0s
+contam=0                                  83.5852  +0.030 | core 59.183 germ 24.402 | TP 18503 FN 1177 FP 1188 (snp 498 indel 690) | F1 het 0.9498 i1 0.8565 i2-3 0.7975 i4-7 0.8673 i8+ 0.6990 | 0s
+B0                                        83.5557  +0.000 | core 59.133 germ 24.423 | TP 18489 FN 1191 FP 1183 (snp 494 indel 689) | F1 het 0.9496 i1 0.8556 i2-3 0.7964 i4-7 0.8673 i8+ 0.6979 | 0s
+nosc=F                                    83.3594  -0.196 | core 59.148 germ 24.212 | TP 18522 FN 1158 FP 1233 (snp 509 indel 724) | F1 het 0.9489 i1 0.8561 i2-3 0.8019 i4-7 0.8733 i8+ 0.6883 | 0s

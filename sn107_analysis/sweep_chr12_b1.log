@@ -1,0 +1,3 @@
+11 jobs, 2 parallel x 3 cpus, round round_180cf0d68bb83a79_86.80
+mbq=20_scc=100                            85.2703         | core 59.863 germ 25.407 | TP 16637 FN  931 FP  884 (snp 394 indel 490) | F1 het 0.9478 i1 0.8780 i2-3 0.8462 i4-7 0.8560 i8+ 0.6612 | 325s
+mbq=20                                    85.9721         | core 61.099 germ 24.873 | TP 16966 FN  602 FP  997 (snp 431 indel 566) | F1 het 0.9571 i1 0.8859 i2-3 0.8626 i4-7 0.8786 i8+ 0.7176 | 328s

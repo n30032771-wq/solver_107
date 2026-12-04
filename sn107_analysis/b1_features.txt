@@ -1,0 +1,94 @@
+run: mbq=20   ADV2 85.4062  core 0.86597  germline 0.82629  FP 864  targets 566
+
+== post-hoc QUAL threshold (same threshold for SNP and INDEL, as --standard-min-confidence-threshold-for-calling does)
+   note: lower bound only meaningful above the scc the run was made with; re-genotyping effects are ignored
+   QUAL>=   0: ADV2  85.4062 (+0.0000)  core 60.618  germ 24.789  FP 864
+   QUAL>=  42: ADV2  85.4062 (+0.0000)  core 60.618  germ 24.789  FP 864
+   QUAL>=  50: ADV2  85.6103 (+0.2041)  core 60.673  germ 24.937  FP 837
+   QUAL>=  60: ADV2  85.7063 (+0.3001)  core 60.670  germ 25.036  FP 819
+   QUAL>=  70: ADV2  85.8641 (+0.4579)  core 60.700  germ 25.164  FP 796
+   QUAL>=  80: ADV2  85.9438 (+0.5375)  core 60.669  germ 25.275  FP 776
+   QUAL>= 100: ADV2  86.2718 (+0.8656)  core 60.744  germ 25.528  FP 731
+   QUAL>= 125: ADV2  86.4953 (+1.0891)  core 60.662  germ 25.834  FP 677
+   QUAL>= 150: ADV2  86.3519 (+0.9457)  core 60.300  germ 26.052  FP 639
+   QUAL>= 200: ADV2  85.6956 (+0.2894)  core 59.273  germ 26.422  FP 575
+   QUAL>= 300: ADV2  81.8278 (-3.5784)  core 54.630  germ 27.198  FP 444
+== hypothetical split thresholds (not available in HaplotypeCaller; shows where the loss comes from)
+   SNP QUAL>=100, INDEL QUAL>= 42: ADV2  85.5630 (+0.1568)  FP 821
+   SNP QUAL>=150, INDEL QUAL>= 42: ADV2  85.5073 (+0.1011)  FP 791
+   SNP QUAL>=200, INDEL QUAL>= 42: ADV2  85.3068 (-0.0994)  FP 759
+   SNP QUAL>=300, INDEL QUAL>= 42: ADV2  83.5167 (-1.8895)  FP 702
+   SNP QUAL>= 42, INDEL QUAL>=100: ADV2  86.1102 (+0.7040)  FP 774
+   SNP QUAL>= 42, INDEL QUAL>=150: ADV2  86.2371 (+0.8309)  FP 712
+
+== SNP calls: TP 15312  FP 429   (share of each group having the property; 'FP cut : TP lost' if every such call vanished)
+   INFO/MQ < 60                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   INFO/MQ < 55                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   INFO/MQ < 50                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   pileup mean MAPQ < 55            TP   1.13%  FP  13.29%   lift   11.8x     57 :   173
+   QUAL < 100                       TP   1.12%  FP  10.02%   lift    8.9x     43 :   172
+   QUAL < 200                       TP   7.26%  FP  24.48%   lift    3.4x    105 :  1111
+   QD < 5                           TP   1.15%  FP   9.09%   lift    7.9x     39 :   176
+   QD < 10                          TP  10.21%  FP  19.11%   lift    1.9x     82 :  1563
+   GQ < 20                          TP   0.29%  FP   6.29%   lift   21.9x     27 :    44
+   GQ < 40                          TP   1.27%  FP  12.82%   lift   10.1x     55 :   195
+   caller DP < 10                   TP   0.58%  FP   4.90%   lift    8.4x     21 :    89
+   caller DP < 0.5x pileup depth    TP   0.64%  FP   8.16%   lift   12.7x     35 :    98
+   pileup depth > 1.5x median       TP   2.26%  FP   7.46%   lift    3.3x     32 :   346
+   ALT reads <= 3                   TP   0.22%  FP   2.10%   lift    9.4x      9 :    34
+   ALT reads <= 5                   TP   1.23%  FP  10.49%   lift    8.5x     45 :   189
+   het call with VAF < 0.25         TP   0.52%  FP   5.83%   lift   11.3x     25 :    79
+   het call with VAF < 0.35         TP   4.81%  FP  11.89%   lift    2.5x     51 :   736
+   hom-alt call                     TP  37.71%  FP  36.13%   lift    1.0x    155 :  5774
+   FS > 20                          TP   0.49%  FP   1.63%   lift    3.3x      7 :    75
+   SOR > 3                          TP   0.85%  FP   6.99%   lift    8.2x     30 :   130
+   MQRankSum < -2.5                 TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   ReadPosRankSum < -2.5            TP   0.43%  FP   0.47%   lift    1.1x      2 :    66
+   >=2 other calls within 50bp      TP   5.77%  FP  29.14%   lift    5.0x    125 :   884
+   >=3 other calls within 150bp     TP   9.11%  FP  27.27%   lift    3.0x    117 :  1395
+   multi-allelic record             TP   0.04%  FP   2.80%   lift   71.4x     12 :     6
+
+== INDEL calls: TP 3118  FP 430   (share of each group having the property; 'FP cut : TP lost' if every such call vanished)
+   INFO/MQ < 60                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   INFO/MQ < 55                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   INFO/MQ < 50                     TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   pileup mean MAPQ < 55            TP   0.55%  FP   5.81%   lift   10.7x     25 :    17
+   QUAL < 100                       TP   5.13%  FP  20.93%   lift    4.1x     90 :   160
+   QUAL < 200                       TP  16.81%  FP  42.79%   lift    2.5x    184 :   524
+   QD < 5                           TP   3.21%  FP   6.28%   lift    2.0x     27 :   100
+   QD < 10                          TP  15.07%  FP  25.12%   lift    1.7x    108 :   470
+   GQ < 20                          TP   0.80%  FP  16.05%   lift   20.0x     69 :    25
+   GQ < 40                          TP   6.00%  FP  37.44%   lift    6.2x    161 :   187
+   caller DP < 10                   TP   1.73%  FP  21.40%   lift   12.4x     92 :    54
+   caller DP < 0.5x pileup depth    TP   3.21%  FP  26.98%   lift    8.4x    116 :   100
+   pileup depth > 1.5x median       TP   1.15%  FP   1.63%   lift    1.4x      7 :    36
+   ALT reads <= 3                   TP   0.35%  FP   3.72%   lift   10.5x     16 :    11
+   ALT reads <= 5                   TP   3.43%  FP  16.05%   lift    4.7x     69 :   107
+   het call with VAF < 0.25         TP   0.93%  FP   2.56%   lift    2.8x     11 :    29
+   het call with VAF < 0.35         TP   6.54%  FP   8.84%   lift    1.4x     38 :   204
+   hom-alt call                     TP  39.45%  FP  43.49%   lift    1.1x    187 :  1230
+   FS > 20                          TP   0.22%  FP   0.47%   lift    2.1x      2 :     7
+   SOR > 3                          TP   1.41%  FP   4.42%   lift    3.1x     19 :    44
+   MQRankSum < -2.5                 TP   0.00%  FP   0.00%   lift    0.0x      0 :     0
+   ReadPosRankSum < -2.5            TP   0.26%  FP   0.23%   lift    0.9x      1 :     8
+   >=2 other calls within 50bp      TP   6.67%  FP  19.30%   lift    2.9x     83 :   208
+   >=3 other calls within 150bp     TP   8.37%  FP  20.00%   lift    2.4x     86 :   261
+   multi-allelic record             TP   2.76%  FP   4.19%   lift    1.5x     18 :    86
+
+== FP spatial structure: 864 FP; 39.2% have another FP within 300bp; median per 100kb window 8, max 31
+   top 10 windows hold 202 FP (23.4%): 35414001:31, 35514001:22, 32514001:21, 31014001:21, 35114001:19, 35314001:19, 30614001:18, 32314001:18, 35614001:17, 31214001:16
+   windows needed for 25% / 50% of FP: 11 / 28 of 98
+
+== FP by (kind, called zygosity, hap.py BK)
+   ('indel', 'het', '.'): 160
+   ('indel', 'het', 'am'): 19
+   ('indel', 'het', 'lm'): 69
+   ('indel', 'hom', '.'): 105
+   ('indel', 'hom', 'am'): 60
+   ('indel', 'hom', 'lm'): 22
+   ('snp', 'het', '.'): 186
+   ('snp', 'het', 'am'): 1
+   ('snp', 'het', 'lm'): 87
+   ('snp', 'hom', '.'): 95
+   ('snp', 'hom', 'am'): 20
+   ('snp', 'hom', 'lm'): 40

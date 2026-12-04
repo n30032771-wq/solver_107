@@ -1,0 +1,582 @@
+"""
+Truth-free, per-round values of the six downstream HaplotypeCaller parameters.
+
+    pair_hmm_gap_continuation_penalty        gcp        int    1-10
+    phred_scaled_global_read_mismapping_rate gmr        int    10-60
+    stand_call_conf                          scc        float  0-100
+    base_quality_score_threshold             bqs        int    10-50 (see BOUNDS)
+    indel_heterozygosity                     indel_het  float  1e-5 - 1e-3
+    contamination_fraction_to_filter         cff        float  0.0-0.5
+
+Every parameter is a quantity HaplotypeCaller defines, and each one is
+measured on the round's own filtered BAM and reference instead of being
+searched against a score:
+
+* gcp is a gap-extension probability   -> the one seen in the reads' alignments
+* gmr is a read mismapping probability -> the mean one the reads' MAPQs state
+* scc is a site-quality threshold      -> the lowest one that chance agreement
+                                          of sequencing errors does not reach
+* bqs separates trusted base qualities -> the lowest quality that is calibrated
+* indel_het is an indel site density   -> the one seen in the pileup
+* cff is a contamination fraction      -> reference reads at homozygous sites
+
+``collect_bam_evidence`` reads a few hundred evenly spaced windows (about a
+second of one core, no PairHMM run). ``derive_params`` turns that into the six
+values and a note per parameter. Nothing here opens a truth or mutation file.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import pysam
+
+import test_connect  # noqa: F401  (puts the package on sys.path)
+from gatk_hc.genotyping import SiteLikelihoods, StagedGenotyper
+
+# Ranges the platform permits. base_quality_score_threshold is allowed up to 60
+# by the task, but the validator rejects a config above 50.
+BOUNDS = {
+    "gcp": (1, 10),
+    "gmr": (10, 60),
+    "bqs": (10, 50),
+    "indel_het": (0.00001, 0.001),
+    "cff": (0.0, 0.5),
+    "scc": (0.0, 100.0),
+}
+
+# Where the operator expects the three main parameters to sit (gcp below 5,
+# gmr above 30, scc above 40). A measurement outside its range is moved to the
+# nearest value inside it, and the note of that parameter says so.
+EXPECTED = {
+    "gcp": (1, 4),
+    "gmr": (31, 60),
+    "scc": (41.0, 100.0),
+}
+
+# stand_call_conf: chance sites tolerated in the whole region (see _choose_scc).
+MAX_CHANCE_SITES = 1.0
+# PairHMM gives every base below base_quality_score_threshold this quality.
+FLATTENED_QUALITY = 6
+# Reported qualities with fewer clean bases than this are not judged.
+MIN_BASES_PER_QUALITY = 5000
+# The mismatch rate cannot show a quality above this: unmasked variants and
+# reference errors put a floor of about one mismatch per thousand bases under it.
+MAX_MEASURABLE_QUALITY = 25
+# A base counts as evidence in the caller when its quality reaches this
+# (the miner's min_base_quality_score).
+EVIDENCE_QUALITY = 30
+
+_SKIP_FLAGS = 0x4 | 0x100 | 0x200 | 0x400 | 0x800
+_MAX_DEPTH = 200
+_BASE_CODE = np.full(256, 4, dtype=np.uint8)
+for _i, _b in enumerate(b"ACGT"):
+    _BASE_CODE[_b] = _i
+    _BASE_CODE[_b + 32] = _i
+
+
+# ── what the BAM says ────────────────────────────────────────────────────────
+
+@dataclass
+class BamEvidence:
+    region_length: int
+    positions: int                 # reference positions scanned
+    reads: int                     # reads overlapping the scanned windows
+    mapq_counts: np.ndarray        # reads per mapping quality
+    gap_lengths: Dict[int, int]    # CIGAR insertion/deletion length -> count
+    quality_bases: np.ndarray      # aligned bases per reported quality, at non-variant positions
+    quality_mismatches: np.ndarray  # ... of which differ from the reference
+    depth_counts: np.ndarray       # positions per depth
+    hom_alt_reads: int             # reads over positions where >= 85% carry one alt base
+    hom_alt_ref_reads: int         # ... of which carry the reference base
+    snp_sites: int                 # positions where >= 20% of the reads carry one alt base
+    indel_sites: int               # positions where >= 20% of the reads start an indel
+
+    def describe(self) -> str:
+        depths = np.repeat(np.arange(len(self.depth_counts)), self.depth_counts.astype(np.int64))
+        return (
+            f"{self.reads} reads over {self.positions} positions, "
+            f"median depth {int(np.median(depths)) if len(depths) else 0}, "
+            f"{self.snp_sites} SNP-like and {self.indel_sites} indel-like sites"
+        )
+
+
+def collect_bam_evidence(
+    bam_path,
+    reference_path,
+    region: dict,
+    *,
+    n_windows: int = 200,
+    window: int = 2000,
+) -> BamEvidence:
+    """Pileup statistics of evenly spaced windows of the region."""
+    chrom, start0, end = str(region["chr"]), int(region["start"]) - 1, int(region["end"])
+    length = end - start0
+    n_windows = max(1, min(n_windows, length // window))
+    step = length / n_windows
+
+    mapq = np.zeros(256, dtype=np.int64)
+    gaps: Counter = Counter()
+    quality_bases = np.zeros(256, dtype=np.int64)
+    quality_mismatches = np.zeros(256, dtype=np.int64)
+    depth_counts = np.zeros(_MAX_DEPTH + 1, dtype=np.int64)
+    n_reads = positions = hom_reads = hom_ref_reads = snp_sites = indel_sites = 0
+
+    with pysam.AlignmentFile(str(bam_path), "rb") as bam, pysam.FastaFile(str(reference_path)) as fasta:
+        for w in range(n_windows):
+            ws = start0 + int(w * step + max(0.0, (step - window) / 2))
+            we = min(ws + window, end)
+            size = we - ws
+            if size <= 0:
+                continue
+            ref_code = _BASE_CODE[
+                np.frombuffer(fasta.fetch(chrom, ws, we).encode("latin-1"), dtype=np.uint8)
+            ]
+            pos_parts: List[np.ndarray] = []
+            code_parts: List[np.ndarray] = []
+            qual_parts: List[np.ndarray] = []
+            gap_anchors: List[int] = []
+            for read in bam.fetch(chrom, ws, we):
+                cigar = read.cigartuples
+                if read.flag & _SKIP_FLAGS or cigar is None:
+                    continue
+                seq, quals = read.query_sequence, read.query_qualities
+                if seq is None or quals is None:
+                    continue
+                n_reads += 1
+                mapq[min(int(read.mapping_quality), 255)] += 1
+                codes = _BASE_CODE[np.frombuffer(seq.encode("latin-1"), dtype=np.uint8)]
+                quals = np.frombuffer(quals, dtype=np.uint8)
+                rpos, qpos = int(read.reference_start), 0
+                for op, ln in cigar:
+                    if op in (0, 7, 8):  # M, =, X
+                        lo, hi = max(rpos, ws), min(rpos + ln, we)
+                        if hi > lo:
+                            off = qpos + lo - rpos
+                            pos_parts.append(np.arange(lo - ws, hi - ws))
+                            code_parts.append(codes[off:off + hi - lo])
+                            qual_parts.append(quals[off:off + hi - lo])
+                        rpos += ln
+                        qpos += ln
+                    elif op in (1, 2):  # I, D: anchored on the base before the gap
+                        gaps[int(ln)] += 1
+                        if ws <= rpos - 1 < we:
+                            gap_anchors.append(rpos - 1 - ws)
+                        if op == 1:
+                            qpos += ln
+                        else:
+                            rpos += ln
+                    elif op == 3:  # N
+                        rpos += ln
+                    elif op == 4:  # S
+                        qpos += ln
+            positions += size
+            if not pos_parts:
+                depth_counts[0] += size
+                continue
+            pos = np.concatenate(pos_parts)
+            code = np.concatenate(code_parts)
+            qual = np.concatenate(qual_parts)
+            known = (code < 4) & (ref_code[pos] < 4)
+            pos, code, qual = pos[known], code[known], qual[known]
+
+            depth = np.bincount(pos, minlength=size)
+            is_ref = code == ref_code[pos]
+            alt_counts = np.bincount(
+                pos[~is_ref] * 4 + code[~is_ref], minlength=size * 4
+            ).reshape(size, 4)
+            top_alt = alt_counts.max(axis=1)
+            ref_count = np.bincount(pos[is_ref], minlength=size)
+            gap_count = np.bincount(np.asarray(gap_anchors, dtype=np.int64), minlength=size)
+
+            # Positions that look like variants are left out of the error counts.
+            floor = np.maximum(2, np.ceil(0.2 * depth))
+            snp_like = top_alt >= floor
+            indel_like = gap_count >= floor
+            clean = ~(snp_like | indel_like)[pos]
+            quality_bases += np.bincount(qual[clean], minlength=256)
+            quality_mismatches += np.bincount(qual[clean & ~is_ref], minlength=256)
+            depth_counts += np.bincount(np.minimum(depth, _MAX_DEPTH), minlength=_MAX_DEPTH + 1)
+
+            hom = (depth >= 15) & (top_alt >= 0.85 * depth)
+            hom_reads += int(depth[hom].sum())
+            hom_ref_reads += int(ref_count[hom].sum())
+            snp_sites += int((snp_like & (top_alt >= 3)).sum())
+            indel_sites += int((indel_like & (gap_count >= 3)).sum())
+
+    return BamEvidence(
+        region_length=length,
+        positions=positions,
+        reads=n_reads,
+        mapq_counts=mapq,
+        gap_lengths=dict(gaps),
+        quality_bases=quality_bases,
+        quality_mismatches=quality_mismatches,
+        depth_counts=depth_counts,
+        hom_alt_reads=hom_reads,
+        hom_alt_ref_reads=hom_ref_reads,
+        snp_sites=snp_sites,
+        indel_sites=indel_sites,
+    )
+
+
+# ── the six parameters ───────────────────────────────────────────────────────
+
+@dataclass
+class ParamChoice:
+    params: Dict[str, float]
+    measured: Dict[str, float]           # each value as measured, before any range was applied
+    notes: Dict[str, str]                # one line per parameter: what was measured, what was done
+    scc_scan: List[dict] = field(default_factory=list)  # every threshold examined for scc
+
+    def lines(self) -> List[str]:
+        return [f"{name}: {self.notes[name]}" for name in ("gcp", "gmr", "scc", "bqs", "indel_het", "cff")]
+
+
+def _into(name: str, value: float, lo: float, hi: float, what: str) -> Tuple[float, str]:
+    """``value`` moved into [lo, hi], with the sentence to append when it had to move."""
+    if value < lo:
+        return lo, f"; measured value {value:g} is below the {what} {lo:g}, so {name}={lo:g} is used"
+    if value > hi:
+        return hi, f"; measured value {value:g} is above the {what} {hi:g}, so {name}={hi:g} is used"
+    return value, ""
+
+
+def _choose_gcp(ev: BamEvidence) -> Tuple[int, float, str]:
+    """
+    pair_hmm_gap_continuation_penalty = -10 log10 P(a gap continues).
+
+    PairHMM charges every base that extends a gap this penalty, so it states a
+    gap-extension probability. The gaps in the reads' own alignments give one:
+    with gaps of mean length m, a gap continues with probability 1 - 1/m.
+    Those gaps are real indels as well as sequencing errors, so this is the
+    extension probability of the gaps the reads carry, not of errors alone.
+    """
+    n_gaps = sum(ev.gap_lengths.values())
+    if not n_gaps:
+        raw = float(BOUNDS["gcp"][1])
+        measured = "no gaps in the scanned reads"
+    else:
+        mean_len = sum(length * c for length, c in ev.gap_lengths.items()) / n_gaps
+        extend = 1.0 - 1.0 / mean_len
+        raw = -10.0 * math.log10(extend) if extend > 0 else float(BOUNDS["gcp"][1])
+        measured = (
+            f"{n_gaps} alignment gaps of mean length {mean_len:.2f} -> "
+            f"P(gap continues)={extend:.3f} -> phred {raw:.2f}"
+        )
+    value, moved = _into("gcp", round(raw), *EXPECTED["gcp"], "expected range limit")
+    return int(value), raw, measured + moved
+
+
+def _choose_gmr(ev: BamEvidence) -> Tuple[int, float, str]:
+    """
+    phred_scaled_global_read_mismapping_rate = -10 log10 P(a read is mismapped).
+
+    PairHMM uses it to limit how strongly one read may contradict a haplotype.
+    The reads that reach PairHMM carry that probability in their MAPQ, so the
+    value is the phred of their mean mismapping probability.
+    """
+    counts = ev.mapq_counts[:255]  # 255 means "not available"
+    total = int(counts.sum())
+    if not total:
+        raw = float(EXPECTED["gmr"][1])
+        measured = "no reads with a mapping quality"
+    else:
+        mean_p = float((counts * 10.0 ** (-np.arange(255) / 10.0)).sum() / total)
+        raw = -10.0 * math.log10(mean_p)
+        measured = (
+            f"{counts[60:].sum() / total:.1%} of reads at MAPQ>=60, "
+            f"mean mismapping probability {mean_p:.2e} -> phred {raw:.2f}"
+        )
+    value, moved = _into("gmr", math.floor(raw), *EXPECTED["gmr"], "expected range limit")
+    return int(value), raw, measured + moved
+
+
+def _empirical_quality(ev: BamEvidence) -> Dict[int, float]:
+    """Reported quality -> quality the mismatch rate shows, where there are enough bases."""
+    out: Dict[int, float] = {}
+    for q in range(len(ev.quality_bases)):
+        bases = int(ev.quality_bases[q])
+        if bases >= MIN_BASES_PER_QUALITY:
+            out[q] = -10.0 * math.log10(max(int(ev.quality_mismatches[q]), 1) / bases)
+    return out
+
+
+def _choose_bqs(ev: BamEvidence) -> Tuple[int, float, str]:
+    """
+    base_quality_score_threshold: bases below it are given quality 6.
+
+    That is right for a reported quality that does not mean what it says. A
+    reported quality is flattened when the mismatch rate of its bases is closer
+    to quality 6 than to the quality they report; the threshold is the lowest
+    quality above all of those.
+    """
+    lo, hi = BOUNDS["bqs"]
+    empirical = _empirical_quality(ev)
+    flattened = [
+        q for q, shown in empirical.items()
+        if FLATTENED_QUALITY < q <= MAX_MEASURABLE_QUALITY
+        and abs(shown - FLATTENED_QUALITY) < abs(shown - q)
+    ]
+    raw = float(max(flattened) + 1) if flattened else float(lo)
+    total = int(ev.quality_bases.sum())
+    share = float(ev.quality_bases[:int(raw)].sum() / total) if total else 0.0
+    if flattened:
+        worst = max(flattened)
+        measured = (
+            f"reported Q{worst} behaves like Q{empirical[worst]:.0f} "
+            f"(nearer Q{FLATTENED_QUALITY}); threshold {raw:.0f} flattens {share:.1%} of bases"
+        )
+    else:
+        measured = (
+            f"every reported quality from {lo} to {MAX_MEASURABLE_QUALITY} is nearer its own value "
+            f"than Q{FLATTENED_QUALITY}; lowest permitted threshold flattens {share:.1%} of bases"
+        )
+    value, moved = _into("bqs", raw, lo, hi, "permitted limit")
+    return int(value), raw, measured + moved
+
+
+def _choose_indel_het(ev: BamEvidence) -> Tuple[float, float, str]:
+    """indel_heterozygosity is the prior indel density: indel-like sites per scanned base."""
+    lo, hi = BOUNDS["indel_het"]
+    raw = ev.indel_sites / ev.positions if ev.positions else lo
+    measured = f"{ev.indel_sites} indel-like sites in {ev.positions} positions -> {raw:.2e}"
+    value, moved = _into("indel_het", raw, lo, hi, "permitted limit")
+    return float(f"{value:.2g}"), raw, measured + moved
+
+
+def _error_model(ev: BamEvidence) -> Tuple[float, float, float]:
+    """
+    (rate, quality of an error, quality of a base) for bases the caller counts as evidence.
+
+    ``rate`` is the chance that a read shows a high-quality wrong base at a
+    non-variant position; such a base enters the likelihoods with the quality
+    it reports.
+    """
+    q = np.arange(len(ev.quality_bases))
+    strong = q >= EVIDENCE_QUALITY
+    total = int(ev.quality_bases.sum())
+    errors = int(ev.quality_mismatches[strong].sum())
+    if not total or not errors:
+        return 0.0, float(EVIDENCE_QUALITY), float(EVIDENCE_QUALITY)
+    error_quality = float((ev.quality_mismatches[strong] * q[strong]).sum() / errors)
+    base_quality = float((ev.quality_bases * q).sum() / total)
+    return errors / total, error_quality, base_quality
+
+
+def _choose_cff(ev: BamEvidence, error_rate: float) -> Tuple[float, float, str]:
+    """
+    contamination_fraction_to_filter is the share of reads from another sample.
+
+    At a position where the sample is homozygous for an alt base, a read with
+    the reference base is either a sequencing error or a foreign read. The
+    reference-read share there, less the error share, is the estimate.
+    """
+    lo, hi = BOUNDS["cff"]
+    if not ev.hom_alt_reads:
+        return lo, 0.0, "no homozygous-alt positions in the scanned windows; no contamination assumed"
+    share = ev.hom_alt_ref_reads / ev.hom_alt_reads
+    raw = share - error_rate / 3.0  # an error lands on the reference base one time in three
+    # One standard error of the share: a smaller excess is not evidence of contamination.
+    noise = math.sqrt(max(share, 1.0 / ev.hom_alt_reads) / ev.hom_alt_reads)
+    measured = (
+        f"{ev.hom_alt_ref_reads} reference reads among {ev.hom_alt_reads} at homozygous-alt positions "
+        f"({share:.4f}, {raw:.4f} above the error rate, standard error {noise:.4f})"
+    )
+    if raw <= 2.0 * noise:
+        return lo, raw, measured + "; not distinguishable from zero"
+    value, moved = _into("cff", raw, lo, hi, "permitted limit")
+    return round(value, 3), raw, measured + moved
+
+
+def _site_quals(
+    sites: List[SiteLikelihoods],
+    *,
+    snp_heterozygosity: float,
+    indel_heterozygosity: float,
+    contamination: float,
+    max_alternate_alleles: int,
+) -> List[float]:
+    """QUAL the miner's genotyper gives each site (0 where it emits nothing)."""
+    genotyper = StagedGenotyper(
+        sites,
+        snp_heterozygosity=snp_heterozygosity,
+        max_alternate_alleles=max_alternate_alleles,
+    )
+    quals = [0.0] * len(sites)
+    for index, record in genotyper.calls(
+        indel_heterozygosity=indel_heterozygosity,
+        contamination_fraction_to_filter=contamination,
+        stand_call_conf=0.0,
+    ):
+        quals[index] = float(record["qual"])
+    return quals
+
+
+def _choose_scc(
+    ev: BamEvidence,
+    *,
+    gmr: int,
+    cff: float,
+    indel_het: float,
+    snp_heterozygosity: float,
+    max_alternate_alleles: int,
+    error: Tuple[float, float, float],
+) -> Tuple[float, float, str, List[dict]]:
+    """
+    stand_call_conf: a site is emitted when its QUAL reaches it.
+
+    Two properties of the round say where it belongs. Neither is a score.
+
+    1. One read. PairHMM lets a single read prefer one allele over another by
+       at most the mismapping cap, gmr / 10 in log10. A site whose only
+       evidence is one read at that cap has the highest QUAL one read can
+       produce. stand_call_conf goes just above it, so that no site is emitted
+       on the word of a single read. This ties scc to gmr: that QUAL rises one
+       for one with gmr.
+
+    2. Chance. Sequencing errors alone give some positions k reads with the
+       same wrong base. With the round's depth distribution, error rate and
+       base qualities, the number of positions in the region where that
+       reaches QUAL >= s is
+
+           sites(s) = region_length * sum_n P(depth = n)
+                      * sum_k P(k same wrong bases | n) * [QUAL(k, n) >= s]
+
+       and s must leave at most MAX_CHANCE_SITES of them.
+
+    The threshold is the lowest value that satisfies both. Every QUAL here is
+    computed by the miner's own genotyper with the round's priors and
+    contamination filter, on synthetic sites.
+    """
+    rate, error_quality, base_quality = error
+    cap = gmr / 10.0
+    genotype = dict(
+        snp_heterozygosity=snp_heterozygosity,
+        indel_heterozygosity=indel_het,
+        contamination=cff,
+        max_alternate_alleles=max_alternate_alleles,
+    )
+
+    def site(ref: str, alt: str, rows: List[List[float]]) -> SiteLikelihoods:
+        return SiteLikelihoods(chrom="synthetic", pos=1, ref=ref, alts=[alt], read_allele_ll=rows)
+
+    # 1. The most one read can say, as a SNP and as an indel.
+    one_read = max(_site_quals([site("A", "C", [[-cap, 0.0]]), site("A", "AT", [[-cap, 0.0]])], **genotype))
+    above_one_read = float(math.floor(one_read) + 1)
+
+    # 2. Chance agreement of errors, over every depth the round has.
+    depths = np.flatnonzero(ev.depth_counts)
+    depths = depths[depths > 0]
+    scan: List[dict] = []
+    above_chance = 0.0
+    lo, hi = BOUNDS["scc"]
+    if len(depths) and rate > 0:
+        max_depth, max_support = int(min(depths.max(), 80)), 8
+        error_ll = min(error_quality / 10.0 + math.log10(3.0), cap)
+        base_ll = min(base_quality / 10.0 + math.log10(3.0), cap)
+        cells = [(n, k) for n in range(1, max_depth + 1) for k in range(1, min(n, max_support) + 1)]
+        quals = _site_quals(
+            [site("A", "C", [[-error_ll, 0.0]] * k + [[0.0, -base_ll]] * (n - k)) for n, k in cells],
+            **genotype,
+        )
+        share = ev.depth_counts / ev.depth_counts.sum()
+        p = rate / 3.0  # a given wrong base
+        qual = np.array(quals)
+        # Positions of the region with depth n and k reads showing one same wrong base ...
+        chance = np.array([
+            ev.region_length * (share[n:].sum() if n == max_depth else share[n])
+            * 3.0 * math.comb(n, k) * p ** k * (1.0 - p) ** (n - k)
+            for n, k in cells
+        ])
+        # ... and the share of heterozygous sites with depth n and k alt reads.
+        het = np.array([
+            (share[n:].sum() if n == max_depth else share[n]) * math.comb(n, k) * 0.5 ** n
+            for n, k in cells
+        ])
+        for s in range(int(lo), int(hi) + 1):
+            scan.append({
+                "scc": float(s),
+                "chance_sites": round(float(chance[qual >= s].sum()), 4),
+                "het_share_below": round(float(het[qual < s].sum()), 5),
+            })
+        passing = [row["scc"] for row in scan if row["chance_sites"] <= MAX_CHANCE_SITES]
+        above_chance = min(passing) if passing else hi
+
+    raw = min(max(above_one_read, above_chance), hi)
+    value, moved = _into("scc", raw, *EXPECTED["scc"], "expected range limit")
+    measured = f"one read at the gmr={gmr} cap gives QUAL {one_read:.1f} -> scc >= {above_one_read:g}"
+    if scan:
+        at = next(row for row in scan if row["scc"] == value)
+        measured += (
+            f"; chance agreement of errors (rate {rate:.2e} at Q{error_quality:.0f}, "
+            f"median depth {int(np.median(np.repeat(depths, ev.depth_counts[depths])))}, "
+            f"{ev.region_length} bp) needs scc >= {above_chance:g}; at scc={value:g} it leaves "
+            f"{at['chance_sites']:.2f} sites and {at['het_share_below']:.2%} of heterozygous sites fall below"
+        )
+    return float(value), float(raw), measured + moved, scan
+
+
+def derive_params(
+    ev: BamEvidence,
+    *,
+    snp_heterozygosity: float,
+    max_alternate_alleles: int,
+) -> ParamChoice:
+    """The six parameters for the round ``ev`` was collected on."""
+    error = _error_model(ev)
+    gcp, gcp_raw, gcp_note = _choose_gcp(ev)
+    gmr, gmr_raw, gmr_note = _choose_gmr(ev)
+    bqs, bqs_raw, bqs_note = _choose_bqs(ev)
+    indel_het, indel_raw, indel_note = _choose_indel_het(ev)
+    cff, cff_raw, cff_note = _choose_cff(ev, error[0])
+    # scc last: QUAL depends on the mismapping cap, the priors and the contamination filter.
+    scc, scc_raw, scc_note, scan = _choose_scc(
+        ev,
+        gmr=gmr,
+        cff=cff,
+        indel_het=indel_het,
+        snp_heterozygosity=snp_heterozygosity,
+        max_alternate_alleles=max_alternate_alleles,
+        error=error,
+    )
+    params = {"gcp": gcp, "gmr": gmr, "bqs": bqs, "indel_het": indel_het, "cff": cff, "scc": scc}
+    for name, value in params.items():
+        lo, hi = BOUNDS[name]
+        if not lo <= value <= hi:
+            raise ValueError(f"{name}={value} outside the permitted range {lo}..{hi}")
+    return ParamChoice(
+        params=params,
+        measured={
+            "gcp": gcp_raw, "gmr": gmr_raw, "bqs": bqs_raw,
+            "indel_het": indel_raw, "cff": cff_raw, "scc": scc_raw,
+        },
+        notes={
+            "gcp": gcp_note, "gmr": gmr_note, "scc": scc_note,
+            "bqs": bqs_note, "indel_het": indel_note, "cff": cff_note,
+        },
+        scc_scan=scan,
+    )
+
+
+def choose_downstream_params(
+    bam_path,
+    reference_path,
+    region: dict,
+    *,
+    snp_heterozygosity: float,
+    max_alternate_alleles: int,
+) -> ParamChoice:
+    """``collect_bam_evidence`` then ``derive_params``; safe to run in a worker process."""
+    evidence = collect_bam_evidence(bam_path, reference_path, region)
+    choice = derive_params(
+        evidence,
+        snp_heterozygosity=snp_heterozygosity,
+        max_alternate_alleles=max_alternate_alleles,
+    )
+    choice.notes["evidence"] = evidence.describe()
+    return choice

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.egg
+
+# Vendored GATK distribution (large)
+vendor/gatk-4.5.0.0/
+vendor/gatk-4.5.0.0.zip
+src/vendor/gatk-4.5.0.0/
+src/vendor/gatk-4.5.0.0.zip
+
+# Runtime / profile / analysis outputs
+out/
+src/tests/profile_out/
+src/tests/logs/
+.perf_second_step/tmp/
+.perf_second_step/results/
+.perf_second_step/state/
+sn107_analysis/runs/
+sn107_analysis/sdf/
+sn107_analysis/scratch/
+sn107_analysis/out/
+sn107_analysis/live/
+*.bam
+*.bai
+*.vcf.gz
+*.vcf.gz.tbi
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

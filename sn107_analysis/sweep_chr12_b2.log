@@ -1,0 +1,16 @@
+4 jobs, 3 parallel x 3 cpus, round round_180cf0d68bb83a79_86.80
+pcr=NONE                                  86.0413  -0.392 | core 60.877 germ 25.165 | TP 16799 FN  769 FP  935 (snp 413 indel 522) | F1 het 0.9524 i1 0.8826 i2-3 0.8528 i4-7 0.8799 i8+ 0.7211 | 301s
+pcr=CONSERVATIVE                          86.0651  -0.368 | core 60.853 germ 25.212 | TP 16790 FN  778 FP  925 (snp 412 indel 513) | F1 het 0.9522 i1 0.8821 i2-3 0.8532 i4-7 0.8829 i8+ 0.7177 | 312s
+nosc=F                                    86.1090  -0.324 | core 60.935 germ 25.174 | TP 16799 FN  769 FP  933 (snp 414 indel 519) | F1 het 0.9522 i1 0.8838 i2-3 0.8524 i4-7 0.8850 i8+ 0.7206 | 314s
+contam=0                                  86.4141  -0.019 | core 61.031 germ 25.383 | TP 16781 FN  787 FP  889 (snp 411 indel 478) | F1 het 0.9526 i1 0.8868 i2-3 0.8553 i4-7 0.8795 i8+ 0.7219 | 276s
+
+== sorted ==
+round round_180cf0d68bb83a79_86.80  (7 runs; delta vs B0)
+job                                          ADV2   delta
+B0                                        86.4330  +0.000 | core 61.031 germ 25.402 | TP 16777 FN  791 FP  885 (snp 407 indel 478) | F1 het 0.9526 i1 0.8868 i2-3 0.8553 i4-7 0.8795 i8+ 0.7219 | 318s
+contam=0                                  86.4141  -0.019 | core 61.031 germ 25.383 | TP 16781 FN  787 FP  889 (snp 411 indel 478) | F1 het 0.9526 i1 0.8868 i2-3 0.8553 i4-7 0.8795 i8+ 0.7219 | 276s
+nosc=F                                    86.1090  -0.324 | core 60.935 germ 25.174 | TP 16799 FN  769 FP  933 (snp 414 indel 519) | F1 het 0.9522 i1 0.8838 i2-3 0.8524 i4-7 0.8850 i8+ 0.7206 | 314s
+pcr=CONSERVATIVE                          86.0651  -0.368 | core 60.853 germ 25.212 | TP 16790 FN  778 FP  925 (snp 412 indel 513) | F1 het 0.9522 i1 0.8821 i2-3 0.8532 i4-7 0.8829 i8+ 0.7177 | 312s
+pcr=NONE                                  86.0413  -0.392 | core 60.877 germ 25.165 | TP 16799 FN  769 FP  935 (snp 413 indel 522) | F1 het 0.9524 i1 0.8826 i2-3 0.8528 i4-7 0.8799 i8+ 0.7211 | 301s
+mbq=20                                    85.9721  -0.461 | core 61.099 germ 24.873 | TP 16966 FN  602 FP  997 (snp 431 indel 566) | F1 het 0.9571 i1 0.8859 i2-3 0.8626 i4-7 0.8786 i8+ 0.7176 | 328s
+mbq=20_scc=100                            85.2703  -1.163 | core 59.863 germ 25.407 | TP 16637 FN  931 FP  884 (snp 394 indel 490) | F1 het 0.9478 i1 0.8780 i2-3 0.8462 i4-7 0.8560 i8+ 0.6612 | 325s

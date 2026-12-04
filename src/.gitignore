@@ -1,0 +1,8 @@
+vendor/gatk-4.5.0.0/
+*.pyc
+__pycache__/
+.eggs/
+*.egg-info/
+vendor/gatk-4.5.0.0.zip
+vendor/gatk-4.5.0.0/
+out/

@@ -1,0 +1,7 @@
+1 jobs, 1 parallel x 3 cpus, round 2026-10-27T181000_0000_83.81
+mbq=29                                    82.4802         | core 60.052 germ 22.428 | TP 33502 FN 1671 FP 1594 (snp 817 indel 777) | F1 het 0.9664 i1 0.8823 i2-3 0.8320 i4-7 0.8290 i8+ 0.6794 | 584s
+
+== sorted ==
+round 2026-10-27T181000_0000_83.81  (1 runs; delta vs B0)
+job                                          ADV2   delta
+mbq=29                                    82.4802         | core 60.052 germ 22.428 | TP 33502 FN 1671 FP 1594 (snp 817 indel 777) | F1 het 0.9664 i1 0.8823 i2-3 0.8320 i4-7 0.8290 i8+ 0.6794 | 584s

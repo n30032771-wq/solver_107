@@ -1,0 +1,7 @@
+1 jobs, 1 parallel x 3 cpus, round round_180cf0d68bb83a79_86.80
+B0                                        86.4330         | core 61.031 germ 25.402 | TP 16777 FN  791 FP  885 (snp 407 indel 478) | F1 het 0.9526 i1 0.8868 i2-3 0.8553 i4-7 0.8795 i8+ 0.7219 | 318s
+
+== sorted ==
+round round_180cf0d68bb83a79_86.80  (1 runs; delta vs B0)
+job                                          ADV2   delta
+B0                                        86.4330  +0.000 | core 61.031 germ 25.402 | TP 16777 FN  791 FP  885 (snp 407 indel 478) | F1 het 0.9526 i1 0.8868 i2-3 0.8553 i4-7 0.8795 i8+ 0.7219 | 318s

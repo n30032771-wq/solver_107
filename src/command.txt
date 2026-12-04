@@ -1,0 +1,24 @@
+PYTHONPATH=. python -m gatk_hc HaplotypeCaller --hc-java-options=-Xmx11468m \
+-R /home/trong/PC/SN_107_test/datasets/reference/chr12/chr12.fa \
+-I /home/trong/PC/SN_107_test/round_logs/round_data/round_180cf0d68bb83a79_86.80/input.bam \
+-O /home/trong/PC/solver/gatk_hc_python/out/output.vcf.gz \
+--native-pair-hmm-threads 4 -L chr12:79387001-89424000 \
+--min-base-quality-score 30 --base-quality-score-threshold 27 \
+--indel-heterozygosity 0.0002 --heterozygosity 0.01 \
+--active-probability-threshold 0.0204 \
+--dont-use-soft-clipped-bases true --min-pruning 2 \
+--min-dangling-branch-length 20 \
+--recover-all-dangling-branches false \
+--pair-hmm-gap-continuation-penalty 1 \
+--phred-scaled-global-read-mismapping-rate 45 \
+--contamination-fraction-to-filter 0.05 \
+--standard-min-confidence-threshold-for-calling 42.0 \
+--max-num-haplotypes-in-population 300 \
+--max-alternate-alleles 10 \
+--adaptive-pruning-initial-error-rate 0.001 \
+--pruning-lod-threshold 2.302585 \
+--emit-ref-confidence NONE \
+--sample-ploidy 2 --pcr-indel-model AGGRESSIVE \
+--max-reads-per-alignment-start 3 \
+--minimum-mapping-quality 60 --min-assembly-region-size 50 \
+--max-assembly-region-size 600 --assembly-region-padding 275

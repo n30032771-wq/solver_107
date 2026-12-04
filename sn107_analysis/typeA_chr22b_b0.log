@@ -1,0 +1,12 @@
+1 jobs, 1 parallel x 3 cpus, round 2026-10-27T181000_0000_83.81
+B0                                         0.0000         | core 33.128 germ 26.115 | TP  3352 FN 31821 FP  760 (snp 210 indel 550) | F1 het 0.0321 i1 0.5941 i2-3 0.6092 i4-7 0.5699 i8+ 0.5335 | 142s
+
+== sorted ==
+round 2026-10-27T181000_0000_83.81  (6 runs; delta vs B0)
+job                                          ADV2   delta
+mbq=20_pcr=CONSERVATIVE                   82.6799 +82.680 | core 61.193 germ 21.487 | TP 33913 FN 1260 FP 1829 (snp 882 indel 947) | F1 het 0.9658 i1 0.9048 i2-3 0.8561 i4-7 0.8439 i8+ 0.6939 | 594s
+mbq=20                                    82.5636 +82.564 | core 60.473 germ 22.091 | TP 33667 FN 1506 FP 1677 (snp 856 indel 821) | F1 het 0.9666 i1 0.8908 i2-3 0.8397 i4-7 0.8324 i8+ 0.6864 | 616s
+mbq=29                                    82.4802 +82.480 | core 60.052 germ 22.428 | TP 33502 FN 1671 FP 1594 (snp 817 indel 777) | F1 het 0.9664 i1 0.8823 i2-3 0.8320 i4-7 0.8290 i8+ 0.6794 | 584s
+contam=0_nosc=F_mbq=10_pcr=CONSERVATIVE   82.2854 +82.285 | core 62.088 germ 20.198 | TP 34460 FN  713 FP 2168 (snp 959 indel 1209) | F1 het 0.9675 i1 0.9265 i2-3 0.8752 i4-7 0.8660 i8+ 0.6834 | 659s
+mbq=10                                    82.2827 +82.283 | core 60.894 germ 21.389 | TP 33942 FN 1231 FP 1854 (snp 911 indel 943) | F1 het 0.9675 i1 0.8974 i2-3 0.8441 i4-7 0.8520 i8+ 0.6903 | 660s
+B0                                         0.0000  +0.000 | core 33.128 germ 26.115 | TP  3352 FN 31821 FP  760 (snp 210 indel 550) | F1 het 0.0321 i1 0.5941 i2-3 0.6092 i4-7 0.5699 i8+ 0.5335 | 142s

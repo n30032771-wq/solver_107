@@ -1,0 +1,137 @@
+work_dir: runs/2026-10-11T044200_0000_87.96/mbq=20
+targets (mutations ALT alleles): 566
+
+class            w     TP    FN    FP    prec  recall      F1  pts lost in core   pts/FN pts/FP(core)
+snp_hom       0.02   5777    79     0  1.0000  0.9865  0.9932             0.010   0.0001       0.0001
+snp_het       0.18   9537   226   429  0.9570  0.9769  0.9668             0.418   0.0007       0.0006
+indel_1bp     0.40   1762   318   139  0.9269  0.8471  0.8852             3.214   0.0078       0.0062
+indel_2_3bp   0.16    680   164   130  0.8395  0.8057  0.8222             1.991   0.0080       0.0056
+indel_4_7bp   0.10    473    92    92  0.8372  0.8372  0.8372             1.140   0.0072       0.0052
+indel_8bp     0.14    197    69    74  0.7269  0.7406  0.7337             2.610   0.0231       0.0134
+
+core = 0.865966  -> 70*core = 60.618 (lost 9.382)
+FP total = 864; fp_per_target = 1.5265; germline = 0.826287 -> 30*germline = 24.789 (lost 5.211)
+ADV2 (recomputed) = 85.4062
+marginal germline cost of one more FP = 0.00547 pts
+
+== FP by class x hap.py BK (am=allele match/genotype mismatch, lm=local match, .=no match)
+   indel_1bp    BK=.: 77
+   indel_1bp    BK=am: 22
+   indel_1bp    BK=lm: 40
+   indel_2_3bp  BK=.: 72
+   indel_2_3bp  BK=am: 25
+   indel_2_3bp  BK=lm: 33
+   indel_4_7bp  BK=.: 72
+   indel_4_7bp  BK=am: 15
+   indel_4_7bp  BK=lm: 5
+   indel_8bp    BK=.: 44
+   indel_8bp    BK=am: 17
+   indel_8bp    BK=lm: 13
+   snp_het      BK=.: 281
+   snp_het      BK=am: 21
+   snp_het      BK=lm: 127
+== FN by class x BK
+   indel_1bp    BK=.: 263
+   indel_1bp    BK=am: 22
+   indel_1bp    BK=lm: 33
+   indel_2_3bp  BK=.: 123
+   indel_2_3bp  BK=am: 25
+   indel_2_3bp  BK=lm: 16
+   indel_4_7bp  BK=.: 63
+   indel_4_7bp  BK=am: 16
+   indel_4_7bp  BK=lm: 13
+   indel_8bp    BK=.: 45
+   indel_8bp    BK=am: 16
+   indel_8bp    BK=lm: 8
+   snp_het      BK=.: 190
+   snp_het      BK=am: 21
+   snp_het      BK=lm: 15
+   snp_hom      BK=.: 74
+   snp_hom      BK=lm: 5
+
+-- FP snp_hom: 0
+
+-- FP snp_het: n=429 (joined to query record: 429)  called hom-alt: 36.13%
+   QUAL : p10=101.4 p25=203.0 med=370.0 p75=545.0 p90=853.9   | <50:2.56% <100:10.02% <200:24.48% <400:57.34%
+   QD   : p10=5.6 p25=11.2 med=17.0 p75=29.2 p90=32.7   | <2:0.47% <5:9.09% <10:19.11%
+   GQ   : p10=30.8 p25=63.0 med=99.0 p75=99.0 p90=99.0   | <20:6.29% <40:12.82% <60:20.75%
+   DP(caller): p10=11.8 p25=16.0 med=21.0 p75=26.0 p90=31.0 | <10:4.90% >45:0.93%
+   ALT reads : p10=5.0 p25=9.0 med=13.0 p75=18.0 p90=25.0 | <=3:2.10% <=5:10.49%
+   VAF(AD)   : p10=31.2 p25=44.4 med=61.1 p75=100.0 p90=100.0 | <20%:1.63% <30%:9.32% >85%:38.46%
+   MQ(INFO)  : p10=60.0 p25=60.0 med=60.0 p75=60.0 p90=60.0 | <50:0.00% <58:0.00%
+   FS: p10=0.0 p25=0.0 med=0.0 p75=3.4 p90=8.9 | >20:1.63%   SOR: p10=0.4 p25=0.7 med=1.0 p75=1.5 p90=2.4 | >3:6.99%
+   pileup depth at site: p10=17.8 p25=21.0 med=26.0 p75=31.0 p90=37.2 | <15:6.29%;  mean MAPQ<55:13.29% <40:2.33%
+   multi-allelic query record: 2.80%;  hap.py BK: {'.': 281, 'lm': 127, 'am': 21}
+
+-- FP indel_1bp: n=139 (joined to query record: 139)  called hom-alt: 46.04%
+   QUAL : p10=64.5 p25=114.6 med=235.1 p75=403.1 p90=609.9   | <50:5.76% <100:23.02% <200:45.32% <400:73.38%
+   QD   : p10=5.8 p25=9.2 med=13.8 p75=21.4 p90=29.4   | <2:0.72% <5:9.35% <10:28.06%
+   GQ   : p10=17.8 p25=25.5 med=68.0 p75=99.0 p90=99.0   | <20:13.67% <40:37.41% <60:44.60%
+   DP(caller): p10=8.0 p25=11.0 med=18.0 p75=23.0 p90=28.0 | <10:22.30% >45:0.00%
+   ALT reads : p10=5.0 p25=7.0 med=10.0 p75=15.0 p90=20.0 | <=3:3.60% <=5:12.23%
+   VAF(AD)   : p10=34.7 p25=49.2 med=69.6 p75=100.0 p90=100.0 | <20%:0.72% <30%:6.47% >85%:42.45%
+   MQ(INFO)  : p10=60.0 p25=60.0 med=60.0 p75=60.0 p90=60.0 | <50:0.00% <58:0.00%
+   FS: p10=0.0 p25=0.0 med=0.0 p75=2.9 p90=6.4 | >20:0.00%   SOR: p10=0.3 p25=0.7 med=0.9 p75=1.4 p90=2.1 | >3:3.60%
+   pileup depth at site: p10=16.0 p25=21.0 med=26.0 p75=31.0 p90=35.0 | <15:7.91%;  mean MAPQ<55:5.76% <40:0.00%
+   context: homopolymer>=6:61.87% >=10:52.52% >=15:30.22%; STR span>=10bp:59.71% >=20bp:12.23%; insertions:40.29%
+   multi-allelic query record: 0.00%;  hap.py BK: {'.': 77, 'lm': 40, 'am': 22}
+
+-- FP indel_2_3bp: n=130 (joined to query record: 126)  called hom-alt: 40.00%
+   QUAL : p10=74.0 p25=109.1 med=220.1 p75=417.4 p90=614.6   | <50:3.97% <100:20.63% <200:42.86% <400:70.63%
+   QD   : p10=5.7 p25=9.3 med=14.7 p75=22.1 p90=29.3   | <2:0.00% <5:7.94% <10:27.78%
+   GQ   : p10=18.0 p25=33.2 med=79.5 p75=99.0 p90=99.0   | <20:11.90% <40:32.54% <60:39.68%
+   DP(caller): p10=9.0 p25=12.0 med=15.0 p75=21.0 p90=29.0 | <10:12.70% >45:0.00%
+   ALT reads : p10=5.0 p25=7.0 med=11.0 p75=15.0 p90=19.5 | <=3:3.17% <=5:17.46%
+   VAF(AD)   : p10=33.3 p25=48.9 med=69.6 p75=100.0 p90=100.0 | <20%:0.00% <30%:7.94% >85%:42.06%
+   MQ(INFO)  : p10=60.0 p25=60.0 med=60.0 p75=60.0 p90=60.0 | <50:0.00% <58:0.00%
+   FS: p10=0.0 p25=0.0 med=0.0 p75=2.9 p90=6.1 | >20:0.00%   SOR: p10=0.3 p25=0.7 med=1.0 p75=1.4 p90=2.2 | >3:2.38%
+   pileup depth at site: p10=17.0 p25=20.0 med=25.0 p75=31.0 p90=33.1 | <15:4.62%;  mean MAPQ<55:4.62% <40:0.00%
+   context: homopolymer>=6:25.38% >=10:20.00% >=15:14.62%; STR span>=10bp:61.54% >=20bp:29.23%; insertions:40.00%
+   multi-allelic query record: 4.76%;  hap.py BK: {'.': 72, 'am': 25, 'lm': 33}
+
+-- FP indel_4_7bp: n=92 (joined to query record: 91)  called hom-alt: 41.30%
+   QUAL : p10=80.1 p25=107.7 med=250.1 p75=370.6 p90=506.0   | <50:3.30% <100:20.88% <200:38.46% <400:80.22%
+   QD   : p10=7.5 p25=9.9 med=14.8 p75=19.3 p90=27.8   | <2:0.00% <5:1.10% <10:25.27%
+   GQ   : p10=12.0 p25=27.0 med=83.0 p75=99.0 p90=99.0   | <20:20.88% <40:37.36% <60:45.05%
+   DP(caller): p10=7.0 p25=9.5 med=16.0 p75=22.0 p90=26.0 | <10:25.27% >45:0.00%
+   ALT reads : p10=5.0 p25=7.0 med=10.0 p75=14.0 p90=18.0 | <=3:2.20% <=5:16.48%
+   VAF(AD)   : p10=41.7 p25=50.0 med=66.7 p75=100.0 p90=100.0 | <20%:0.00% <30%:0.00% >85%:40.66%
+   MQ(INFO)  : p10=60.0 p25=60.0 med=60.0 p75=60.0 p90=60.0 | <50:0.00% <58:0.00%
+   FS: p10=0.0 p25=0.0 med=0.0 p75=2.9 p90=5.7 | >20:1.10%   SOR: p10=0.4 p25=0.7 med=0.9 p75=1.6 p90=2.4 | >3:5.49%
+   pileup depth at site: p10=18.0 p25=22.0 med=25.0 p75=28.0 p90=32.0 | <15:5.43%;  mean MAPQ<55:5.43% <40:0.00%
+   context: homopolymer>=6:13.04% >=10:10.87% >=15:8.70%; STR span>=10bp:66.30% >=20bp:40.22%; insertions:40.22%
+   multi-allelic query record: 6.59%;  hap.py BK: {'.': 72, 'am': 15, 'lm': 5}
+
+-- FP indel_8bp: n=74 (joined to query record: 74)  called hom-alt: 44.59%
+   QUAL : p10=79.5 p25=118.4 med=227.1 p75=385.3 p90=480.8   | <50:0.00% <100:17.57% <200:43.24% <400:77.03%
+   QD   : p10=7.4 p25=11.7 med=20.7 p75=28.4 p90=32.6   | <2:0.00% <5:4.05% <10:14.86%
+   GQ   : p10=9.9 p25=22.5 med=44.5 p75=99.0 p90=99.0   | <20:21.62% <40:45.95% <60:54.05%
+   DP(caller): p10=6.0 p25=9.0 med=13.0 p75=18.0 p90=23.0 | <10:29.73% >45:0.00%
+   ALT reads : p10=4.0 p25=6.0 med=9.0 p75=12.8 p90=15.4 | <=3:6.76% <=5:20.27%
+   VAF(AD)   : p10=39.4 p25=50.0 med=90.9 p75=100.0 p90=100.0 | <20%:0.00% <30%:4.05% >85%:51.35%
+   MQ(INFO)  : p10=60.0 p25=60.0 med=60.0 p75=60.0 p90=60.0 | <50:0.00% <58:0.00%
+   FS: p10=0.0 p25=0.0 med=0.0 p75=0.0 p90=4.0 | >20:1.35%   SOR: p10=0.4 p25=0.7 med=1.1 p75=1.9 p90=2.8 | >3:8.11%
+   pileup depth at site: p10=12.0 p25=18.0 med=23.0 p75=28.8 p90=32.0 | <15:14.86%;  mean MAPQ<55:8.11% <40:0.00%
+   context: homopolymer>=6:9.46% >=10:6.76% >=15:5.41%; STR span>=10bp:62.16% >=20bp:48.65%; insertions:37.84%
+   multi-allelic query record: 8.11%;  hap.py BK: {'lm': 13, '.': 44, 'am': 17}
+
+== QUAL threshold sweep on this callset (calls removed if QUAL < T; joined on POS)
+    T  SNP TP lost  SNP FP cut  INDEL TP lost  INDEL FP cut
+   30            0           0              0             0
+   42            0           0              0             0
+   50           11          11             16            16
+   60           38          18             45            27
+   80           97          30            115            58
+  100          172          43            160            90
+  150          533          73            334           152
+  200         1111         105            524           184
+  300         3660         162            967           257
+   joined: TP snp 15312 / indel 3118; FP snp 429 / indel 430; min QUAL in callset = 42.0
+
+== FN anatomy (pileup evidence at the truth site)
+-- FN snp_hom: n=79 hom:100.00% | depth med=19 <15:31.65% | alt reads med=16 ==0:1.27% <=2:11.39% | VAF med=1.00 <0.2:0.00% | meanMAPQ<55:89.87% | BK:{'.': 74, 'lm': 5} | query BD at same record:{'.': 79}
+-- FN snp_het: n=226 hom:0.00% | depth med=23 <15:11.50% | alt reads med=8 ==0:1.33% <=2:6.64% | VAF med=0.40 <0.2:17.70% | meanMAPQ<55:47.79% | BK:{'.': 190, 'lm': 15, 'am': 21} | query BD at same record:{'.': 206, 'FP': 20}
+-- FN indel_1bp: n=318 hom:9.12% | depth med=24 <15:5.66% | alt reads med=8 ==0:1.89% <=2:3.14% | VAF med=0.32 <0.2:14.47% | meanMAPQ<55:6.29% | BK:{'am': 22, '.': 263, 'lm': 33} | query BD at same record:{'FP': 2, '.': 316} | homopolymer>=10:91.82% STR>=20bp:44.65% ins:54.72%
+-- FN indel_2_3bp: n=164 hom:6.10% | depth med=25 <15:3.05% | alt reads med=8 ==0:6.10% <=2:7.32% | VAF med=0.29 <0.2:17.68% | meanMAPQ<55:10.98% | BK:{'.': 123, 'am': 25, 'lm': 16} | query BD at same record:{'.': 154, 'FP': 10} | homopolymer>=10:67.68% STR>=20bp:46.34% ins:62.20%
+-- FN indel_4_7bp: n=92 hom:6.52% | depth med=23 <15:8.70% | alt reads med=6 ==0:5.43% <=2:14.13% | VAF med=0.24 <0.2:34.78% | meanMAPQ<55:9.78% | BK:{'.': 63, 'am': 16, 'lm': 13} | query BD at same record:{'.': 88, 'FP': 4} | homopolymer>=10:36.96% STR>=20bp:66.30% ins:59.78%
+-- FN indel_8bp: n=69 hom:13.04% | depth med=20 <15:17.39% | alt reads med=3 ==0:18.84% <=2:40.58% | VAF med=0.16 <0.2:62.32% | meanMAPQ<55:14.49% | BK:{'.': 45, 'lm': 8, 'am': 16} | query BD at same record:{'.': 62, 'FP': 7} | homopolymer>=10:17.39% STR>=20bp:60.87% ins:49.28%
